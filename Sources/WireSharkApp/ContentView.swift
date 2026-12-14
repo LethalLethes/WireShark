@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var errorMessage: String?
     @State private var fileName = "No capture loaded"
+    @StateObject private var tunnel = TunnelController()
 
     private var filteredPackets: [PacketRecord] {
         guard !searchText.isEmpty else { return packets }
@@ -105,27 +106,53 @@ struct ContentView: View {
     private var liveCaptureView: some View {
         NavigationStack {
             VStack(spacing: 18) {
-                Image(systemName: "waveform.path")
+                Image(systemName: tunnel.isActive ? "dot.radiowaves.left.and.right" : "waveform.path")
                     .font(.system(size: 54))
-                    .foregroundStyle(.cyan)
-                Text("Live Capture")
-                    .font(.title2.bold())
-                Text("The live-capture interface is prepared, but packet collection is not enabled in this build.")
+                    .foregroundStyle(tunnel.isActive ? .green : .cyan)
+                Text("Live Capture").font(.title2.bold())
+                Text(tunnel.statusText)
+                    .font(.subheadline).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                Label("Requires a Network Extension Packet Tunnel and the matching Apple entitlement.", systemImage: "lock.shield")
-                    .font(.footnote)
-                    .multilineTextAlignment(.center)
-                    .padding()
+                HStack(spacing: 12) {
+                    statCard("Packets", value: "\(tunnel.packetCount)")
+                    statCard("Data", value: ByteCountFormatter.string(fromByteCount: Int64(tunnel.byteCount), countStyle: .memory))
+                }
+                if !tunnel.protocolCounts.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Protocols").font(.headline)
+                        ForEach(tunnel.protocolCounts.keys.sorted(), id: \.self) { key in
+                            HStack {
+                                Text(key)
+                                Spacer()
+                                Text("\(tunnel.protocolCounts[key] ?? 0)").monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding().frame(maxWidth: .infinity, alignment: .leading)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-                Text("iOS does not allow an ordinary app to capture all device traffic directly. A VPN-based implementation requires user approval and appropriate signing entitlements.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                }
+                Button {
+                    if tunnel.isActive { tunnel.stop() } else { tunnel.start() }
+                } label: {
+                    Label(tunnel.isActive ? "Stop Capture" : "Start Capture",
+                          systemImage: tunnel.isActive ? "stop.fill" : "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(tunnel.isActive ? .red : .cyan)
+                .disabled(tunnel.isStarting)
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Test mode: internet access will be interrupted while capture is active.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+                    Text("This prototype reads packets from its own Packet Tunnel but does not forward them. Stop capture to restore connectivity. LocalDevVPN is not modified.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
                 Spacer()
             }
             .padding(24)
             .navigationTitle("Live Capture")
+            .task { tunnel.refreshStatus() }
         }
     }
 
