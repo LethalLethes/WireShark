@@ -152,7 +152,7 @@ struct ContentView: View {
             }
             .padding(24)
             .navigationTitle("Live Capture")
-            .task { tunnel.refreshStatus() }
+            .task {\n                while !Task.isCancelled {\n                    tunnel.refreshStatus()\n                    try? await Task.sleep(for: .seconds(1))\n                }\n            }
         }
     }
 
