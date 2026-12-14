@@ -78,7 +78,7 @@ enum PCAPParser {
     }
 
     private static func read32(_ data: Data, _ offset: Int, _ little: Bool) -> UInt32 {
-        let b = [UInt32](data[offset..<(offset + 4)])
+        let b = data[offset..<(offset + 4)].map { UInt32($0) }
         if little {
             return b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)
         }
